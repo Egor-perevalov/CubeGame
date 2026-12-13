@@ -1,0 +1,815 @@
+<!DOCTYPE html>
+<html>
+<head>
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta charset="utf-8">
+  <title>CubeGame</title>
+  <style>
+      html, body {
+  margin: 0;
+  padding: 0;
+  width: 100%;
+  height: 100%;
+  position: relative; /* ← ВОТ ЭТО заставит хит-тест останавливаться на body, а не проваливаться в html */
+  overflow: hidden;
+} 
+#world, #world div {
+  touch-action: none;
+}
+      #panel {
+          position: fixed;
+          z-index: 99999;
+          top:125px;
+      }
+              #up, #down, #left, #right, #place, #break, #jump {
+            position: absolute; width: 60px; height: 60px; opacity: 0.6; font-size: 20px;
+        }
+        #up { bottom: 120px; left: 80px; }
+        #down { bottom: 0; left: 80px; }
+        #left { bottom: 60px; left: 0; }
+        #right { bottom: 60px; left: 160px; }
+        #place { margin-left: 120px; }
+        #jump { margin-left: 200px; }
+        #upr { position: fixed; top: 80%; left: 0%; z-index: 9999; }
+        #dd { display: none; position: fixed; top: 0; left: 0; width: 100vw; height: 100vh; z-index: 9999999999999999; background: rgba(128,128,128,0.5); }
+        .centered {
+  position: fixed;
+  top: 50%;
+  left: 50%;
+  transform: translate(-50%, -50%);
+}
+#firee {
+    position: fixed;
+  top: 51%;
+  left: 50%;
+  transform: translate(-50%, -50%);
+  display: none;
+}
+#achievement-toast.show {
+    top: 20px !important;
+}
+#inv { position: fixed; top: 90%; left: 50%; transform: translate(-50%, -50%); color: white; z-index: 9999; }
+#inv img {
+    width: 10px;
+    height: 10px;
+}
+button:not(#left,#right,#break,#place,#jump) {
+            font-size: 70%; color: black; background-color: #c0c0c0; border: 2px solid;
+            border-color: #ffffff #808080 #808080 #ffffff; padding: 2px 10px;
+            box-shadow: inset -1px -1px 0 #000000, inset 1px 1px 0 #dfdfdf;
+        }
+        button:active:not(#left,#right,#place,#break,#jump) {
+            border-color: #808080 #ffffff #ffffff #808080;
+            box-shadow: inset 1px 1px 0 #000000, inset -1px -1px 0 #dfdfdf;
+        }
+        #crf { z-index: 999999; display: none; position: fixed; top: 0%; left: 30%; width: 40%; height: 40%; background: white; overflow-y: auto; }
+        #overlay { display: block; position: fixed; top: 0; left: 0; width: 100vw; height: 100vh; background: gray; z-index: 9999999999999999999999999999; }
+        #plr {
+            background: rgba(255, 0, 0, 0.3); 
+            display: none;
+        }
+        #div_tag {
+            color: yellow;
+        }
+        .bi {
+  background-size: 100% 100%;      /* заполняет весь элемент, обрезая лишнее */
+  background-position: center; /* центрирует изображение */
+  background-repeat: no-repeat;
+}
+#chat {
+    height: 100px;
+    width: 100%;
+    background: darkblue;
+    position: absolute;
+    z-index: 74678;
+    overflow-y: auto;
+    top: 20px;
+    background: rgba(0, 0, 100, 0.5); 
+}
+#chinp {
+    width: 100%;
+    z-index: 74678;
+    top:100px;
+    position: absolute;
+}
+#chinp2 {
+    z-index: 74678;
+    top:0px;
+    position: absolute;
+}
+#cnnBtn {
+    position: fixed;
+    top: 0;
+    left: 200px;      /* справа от chinp2 */
+    z-index: 74678;
+}
+  </style>
+</head>
+<body style="margin:0; overflow:hidden; background:#00abff;">
+     <div id="overlay">
+        <center><h2 style="color:white;">CubeGame</h2></center>
+        <center>
+            <div id="div_tag">#<span id="tag">Loading</span><span id="vskl">!</span></div>
+        </center>
+        <center><button onclick="sg()">Одиночная игра</button></center>
+        <div id="worldMenu" style="margin: 10px auto; text-align: center;">
+            <input type="text" id="wni" placeholder="Название мира">
+            <button onclick="overlay.style.display='none';st=true;start()">Создать/Открыть мир</button>
+        </div>
+        <button onclick="openAchievements()" style="margin-top: 10px;">🏆 Достижения</button>
+        <br><center><footer>© Vision (@Htmlhtmljs в телеграмме), 2026</footer></center>
+    </div>
+    <input id="chinp2" placeholder="ID друга">
+    <button onclick="cnn()" id="cnnBtn">Подключится</button>
+    <div id="chat"></div>
+    <input id="chinp" placeholder="Введите сообщение...">
+    <div id="achievement-toast" style="position: fixed; top: -100px; left: 50%; transform: translateX(-50%); background: #333; color: white; padding: 10px 20px; border: 2px solid gold; border-radius: 8px; z-index: 9999999; transition: top 0.5s; text-align: center; font-family: sans-serif;">
+    <b id="ach-title" style="display: block; font-size: 16px;"></b>
+    <span id="ach-desc" style="font-size: 12px; color: white;"></span>
+</div>
+<div id="ach-window" style="display: none; position: fixed; top: 10%; left: 10%; width: 80%; height: 80%; background: rgba(0,0,0,0.9); color: white; z-index: 100000999999000; padding: 20px; border: 2px solid gold; overflow-y: auto;">
+    <button onclick="document.getElementById('ach-window').style.display='none'" style="background: red; color: white; float: right;">X</button>
+    <h2 style="text-align: center; color: gold;">🏆 Достижения</h2>
+    <div id="ach-list"></div>
+</div>
+    <div id="panel">
+        <span id="ht"></span><br>
+        <span id="fps">0</span> FPS<br>
+        <span id="tps">0</span> TPS<br>
+        <span id="version">Alpha 1.6</span><br>
+        <span id="cord"></span>
+        </div>
+        
+  <div id="world" style="position:fixed; inset:0;z-index:0;"></div>
+  <div id="upr">
+        <button id="left">←</button>
+        <button id="right">→</button>
+        <button id="place" onclick="breaks=false;">+</button>
+        <button id="break" onclick="breaks=true">-</button>
+        <button id="jump" onclick="jump()">^</button>
+    </div>
+    <div id="dd">
+        <center><h2 style="color:white;">Game Over!</h2></center>
+        <center><p id="ddi">[undefined]</p>
+        <button onclick="location.reload()">В главное меню</button>
+        <button onclick="spawn();dd.style.display='none';psv=0;">Возрождение</button>
+        </center>
+    </div>
+  <img style="width:16px;height:32px;" src="assets/textures/player.png" class="centered" alt="Игрок">
+  <img style="width:16px;height:16x;" src="assets/textures/fire.png" id="firee" alt="Огонь">
+  <div style="width:16px;height:32px;" class="centered" id="plr"></div>
+  <div id="crf">
+      <button style="background: red;color: white;" onclick="crf.style.display='none'">X</button>
+      <button onclick="ow()">⛶</button><br>
+      <button onclick="crt(1)">5 досок/1 бревно</button>
+      <button onclick="crt(2)">5 палок/1 доска</button>
+      <button onclick="crt(3)">1 деревянный меч/2 доски, 1 палка</button>
+      <button onclick="crt(4)">1 земляной меч/2 земли, 1 палка</button>
+      <button onclick="crt(5)">1 каменный меч/2 камня, 1 палка</button>
+      <button onclick="crt(6)">1 медный меч/2 меди, 1 палка</button>
+      <button onclick="crt(7)">1 обсидиановый меч/2 обсидиана, 1 палка</button>
+  </div>
+  <div id="inv">
+      <div id="hot">
+          <button onclick="crf.style.display='block'">***</button> 
+      </div>
+  </div>
+  <script src="assets/peer.js"></script>
+  <script src="assets/2d.js"></script>
+  <script>
+    // теги
+    recs = ["CubeGame", "Swag", "pavuk228, привет", "восклицательный знак — ","Один из многих тегов", "CaveGame", "А также попробуйте террарию","...","???","?","@Htmlhtmljs","Vision","Colorama","Что-бы удивить учителя информатики, достаньте из под парты питона","Самый длинный тег.64627737363636363635647474848943736364646474777464356362829202119911828272772636урврутворуг3636г3р35373738н3г28292шуоврвг7вшлueueusv8e8eyehdhe89e8eu3j2iie8eydhdhjd9e8eueuue837u3h39373y3hgeueir8r874yu3heueue6eyehhejd", "без восклицательного знака...", "LoikaMods, предатель..", "Telegram", "Discord", "Visionиство", "Моя сестра затопила квартиры ниже... Надеюсь, 1 затопила а не все 5 этажей...","Грустно.", "Мне поставили 4 и 5 за один день 🥳", "Если с питоном не получилось, напишите кот на C++", "java ≠ javascript", "Тот самый чувак с компанией Microwsoft", "МАТеМАТика", "Шахматы из одного корня... ААААА!!", "Я попал на олимпиаду по математике(на область)", "@psje мой ютуб", "Это не террария и не 2d-minecraft, это CubeGame", "2d", "** vs ^", "Gooooooooogle", "Люди реально это читают?", "Techoblade", "Довольно много тегов", "Как писать восклицательный знак — ", "Один и тот же код на 1 раз не работает, а на 2 раз работает..", "Работает — не трогай", "Вы в 9 лет тоже писали gogle.com а не google.com?", "Земляной меч", "pavuk228, comphead, sorrygohome", "Techoblade never dies", "YEAH", "YEAH NE PEACE DUH BALL", "Google", "Много тем", "Часики идут", "BELUGA", "hacker", "sudo heck", "By Vision", "Vision-division", "visiondivision.hi@gmail.com","yeah","im tited", "u bored?","beluga","beluwuga","mrbeast","mrbeast6000","play chess","завтра","создано visionом", "@Htmlhtmljs",
+        'C', 'Python', 'C++', 'HTML', 'CSS', 'JS', 'Java', 'Kotlin', 'D', 'MRE C vs MRE C++', 'VXP', 'P не равно NP', 'Windows', 'Microsoft', 'ChatGPT', 'Alpha 1.2.6', 'Alpha 1.6 очень крутая', '3d версия', '2+2=5', 'Земляной меч', 'На телефоне тоже', 'Лаунчер', 'CubeGameLauncher.exe', 'C:/CubeGame', 'Ваш основной диск тоже C:?', 'Я егор', 'learning rate', 'ppl', 'softmax', 'Minecraft...', 'CubeGame', '@psje', '@cloged',
+    ]
+        var ri = Math.floor(Math.random() * recs.length);
+        var rece = recs[ri];
+        var conn=null
+        if(rece=="Colorama") {
+            div_tag.style.color="green"
+        }
+        if(rece=="без восклицательного знака..." || rece=="Моя сестра затопила квартиры ниже... Надеюсь, 1 затопила а не все 5 этажей..." || rece=="Грустно.") {
+            vskl.textContent=""
+        }
+        tag.textContent = rece; 
+        // переменные
+    var i = 0;
+    var s=0;
+    var y=170;
+    var pl_name = "Игрок"
+    var st=false
+    var left=0;
+    var right=0;
+    var hp=10;
+    var pd=0;
+    var psv=false;
+    var breaks=false;
+    var wn="ХАХА- ЗАЧЕМ ИЗМЕНИЛ КОД"
+    var gt=0
+    var mags={}
+    var nbl=[5,6,7,11,12,14]
+    var myid="Подождите, P2P ещё не подключился..."
+    mu=0
+    mid=1
+    const CHUNK_W = 16;   // блоков в чанке по X
+    const CHUNK_H = 20;   // блоков в чанке по Y (с запасом вниз)
+    const BASE_Y = 200;   
+    const loadedChunks = new Set();
+// ПКМ — переключить режим (ставить/ломать)
+document.addEventListener('contextmenu', (e) => {
+    e.preventDefault(); // Отключаем стандартное меню браузера
+    breaks = !breaks;   // Переключаем режим
+    log("Режим: " + (breaks ? "Ломать" : "Ставить"), true);
+});
+function ow() {
+            if (!document.fullscreenElement) document.documentElement.requestFullscreen();
+            else document.exitFullscreen();
+        }
+        // peer
+        peer = new Peer({
+    config: {
+        'iceServers': [
+            { urls: 'stun:stun.l.google.com:19302' },
+            { urls: 'stun:stun1.l.google.com:19302' },
+            { urls: 'stun:stun2.l.google.com:19302' },
+            { urls: 'stun:stun3.l.google.com:19302' },
+            { urls: 'stun:stun4.l.google.com:19302' }
+        ]
+    }
+}); 
+peer.on('open', (id) => { myid = id;
+     });
+     peer.on('connection', c => {
+            log("Друг подключился")
+  cn(c);
+}); 
+document.body.addEventListener('pointerdown', (e) => {
+  if (breaks) return;
+  if (!gt) return;
+  if(gt==9) {
+  if(invl[9]) {
+      php(3)
+      ach("med")
+      delinv(9,1)
+      invu()
+      return
+  }
+  }
+  if (nbl.includes(gt)) return;
+  if (!st || psv) return;
+  if (!invl[gt]) return;
+  const rect = world.getBoundingClientRect();
+  const xb = Math.floor((e.clientX - rect.left) / blockSize);
+  const yb = Math.floor((e.clientY - rect.top) / blockSize);
+
+  if (is(xb, yb)) return;
+
+  addBlock(xb, yb, get_mat(gt), gt);
+  dt(id, "p", xb, yb, gt);
+  delinv(gt, 1);
+  ach("place");
+  invu();
+});
+// урон только оружием 
+function udf() {
+if(gt==5) return 2 // деревянный меч
+if(gt==6) return 1.5 // земляной меч
+if(gt==7) return 1.8 // палка
+if(gt==11) return 3 // каменный меч
+if(gt==12) return 3.5 // медный меч
+if(gt==14) return 6 // обсидиановый меч
+    return 1; // рука
+}
+// наш урон
+function ud() {
+    return udf()
+}
+function createMag() {
+    const tmag = document.createElement('img');
+    h=Math.round(hr/2)
+    w=width()/blockSize
+    xm=x+w
+    ym=y+h 
+    tmag.style.cssText = `
+    z-index:600000000000000000000000000000000000;
+    left: ${xm * blockSize}px; 
+    top: ${ym * blockSize}px;
+    position: absolute;
+    `
+    tmag.setAttribute("onclick",`mags[${mid}].hp-=ud();`)
+    tmag.src = "assets/textures/mag.png"
+    tmag.width = 16
+    tmag.height = 32
+    world.appendChild(tmag)
+    mags[mid] = {
+        x: xm,
+        y:ym,
+        hp:10,
+        html: tmag
+    } 
+    mid+=1
+}
+function fire(ms,wd) {
+d=wd
+firee.style.display="block"
+    intv = setInterval(
+        () => {
+            dhp(0.5)
+        },500
+    );
+    setTimeout(()=>{clearInterval(intv)
+        firee.style.display="none"
+        },ms)
+}
+function updateMag() {
+    for (const key in mags) {
+    if(mags[key].hp <= 0) {
+    ach("mag")
+    mags[key].html.remove() 
+        delete mags[key];
+        addinv(9,1)
+        invu()
+        return
+    }
+    if(mu%360==1) { 
+    fire(1000,"умер от огня мага")
+    }
+        v=mags[key]
+        xm=v.x
+    ym=v.y
+    if(!is(xm,ym+2)) {
+        mags[key].y+=0.1
+        mags[key].html.style.top = (mags[key].y * blockSize) + 'px';
+    }
+}
+mu+=1
+}
+function dhp(m) {
+plr.style.display="block"
+    hp-=m
+    setTimeout(()=>{
+        plr.style.display="none"
+    },300)
+}
+function php(m) {
+    hp+=m
+}
+function log(msg, sys=false) {
+div = document.createElement('div');
+br = document.createElement('br');
+div.textContent=msg
+if(sys) div.style.color="yellow"
+    chat.appendChild(div)
+    chat.appendChild(br)
+    chat.scrollTop = chat.scrollHeight;
+}
+function cn(c) {
+  c.on('open',  () => {
+  conn=c
+  log('Друг подключился с ID: '+conn.peer)
+  });
+  c.on('close', () => log('Друг вышел из мира.'));
+  c.on('error', e => log('Ошибка:' + e));
+  c.on('data',  dms => {   
+  log("Собеседник: " + dms)
+  });
+}
+function cnn() {
+     id = document.getElementById('chinp2').value.trim();
+  if (!id) return;
+  conn = peer.connect(id);
+  cn(conn); 
+}
+function crt(ch) {
+    if(ch==1) {
+        if(invl[2]) {
+            addinv(4,5)
+            delinv(2,1)
+            invu()
+        }
+    }
+    if(ch==2) {
+        if(invl[4]) {
+            addinv(7,5)
+            delinv(4,1)
+            invu()            
+        }
+    }
+    if(ch==3) {
+        if(invl[4]>=2) {
+        if(invl[7]) {
+            addinv(5,1)
+            delinv(7,1)
+            delinv(4,2)
+            invu()         
+            }   
+        }
+    }
+    if(ch==4) {
+        if(invl[1]>=2) {
+        if(invl[7]) {
+            addinv(6,1)
+            delinv(7,1)
+            delinv(1,2)
+            ach("dirt")
+            invu()         
+            }   
+        }
+    }
+    if(ch==5) {
+        if(invl[8]>=2) {
+        if(invl[7]) {
+            addinv(11,1)
+            delinv(7,1)
+            delinv(8,2)
+            invu()         
+            }   
+        }
+    }
+    if(ch==6) {
+        if(invl[10]>=2) {
+        if(invl[7]) {
+            addinv(12,1)
+            delinv(7,1)
+            delinv(10,2)
+            ach("copper")
+            invu()         
+            }   
+        }
+    }
+    if(ch==7) {
+        if(invl[13]>=2) {
+        if(invl[7]) {
+            addinv(14,1)
+            delinv(7,1)
+            delinv(13,2)
+            ach("obsidian_sword")
+            invu()         
+            }   
+        }
+    }
+}
+// ачивки
+function showAchievementToast(title, desc) {
+    document.getElementById('ach-title').textContent = title;
+    document.getElementById('ach-desc').textContent = desc;
+    const toast = document.getElementById('achievement-toast');
+    toast.classList.add('show');
+   
+    setTimeout(() => {
+        toast.classList.remove('show');
+        setTimeout(()=>{
+            document.getElementById('ach-desc').textContent = ""
+        },500)
+    }, 3000);
+}
+function loadAchievements() {
+    const saved = localStorage.getItem('cube_game_achievements');
+    if (saved) {
+        unlockedAchievements = JSON.parse(saved);
+    }
+}
+function ach(id) {
+    if (unlockedAchievements[id] || !achievementsData[id]) return;
+    unlockedAchievements[id] = true;
+    localStorage.setItem('cube_game_achievements', JSON.stringify(unlockedAchievements));
+    showAchievementToast(achievementsData[id].title, achievementsData[id].desc);
+    
+    console.log(`Ачивка получена: ${achievementsData[id].title}`);
+}
+        const achievementsData = {
+    "break": { title: "Поломаем", desc: "Сломайте любой блок" },
+    "hay": { title: "Трава сушёная 12 килограмм", desc: "Сломайте сено" },
+    "zombie": { title: "Я не маньяк, я защищаюсь!", desc: "Убейте зомби" },
+    "mag": { title: "Магический", desc: "Убейте мага" },
+    "iron_sword": { title: "Получше", desc: "Создайте железный меч" },
+    "log_sword": { title: "Я сказал бы... Зачем он тебе?", desc: "Создайте деревянный меч" },
+    "stone_sword": { title: "Норм", desc: "Создайте каменный меч" },
+    "hp_wood": { title: "Ну хотя бы не рукой", desc: "Бейте деревянным мечом" },
+    "jump": { title: "Раз, два, три, четыре, пять, вышел игрок попрыгать", desc: "Прыгните" },
+    "place": { title: "Строить — это просто!", desc: "Поставьте любой блок" },
+    "start": { title: "Добро пожаловать!", desc: "Начните игру в мире" },
+    "left": { title: "Ворочаюсь", desc: "Поверните камеру" },
+    "0y": { title: "Глубоковато", desc: "Закопайтесь на 0 по y" },
+    "cr_wood": { title: "Я не психопат, я просто хочу носить броню такую", desc: "Создайте деревянную броню" },
+    "hp_zombie": { title: "Больно же", desc: "Получите удар от зомби" },
+    "hp1_zombie": { title: "Это было очень безопасно!", desc: "Убейте зомби, имея 0.01—1 HP" },
+    "up": { title: "И надо двигаться вперёд, ёт, ёт, ёт, ёт...",  desc: "Пройдите вперед"},
+    "down": { title: "Доказывает, что ты не пешка", desc: "Пройдите назад" },
+    "obsidian_sword": { title: "ДАААААААА", desc: "Создайте обсидиановый меч" },
+    "obsidian_armor": { title: "Сбер типа Безопасность это мы, а обсидиановая броня безопасность игроку", desc: "Создайте обсидиановую броню" },
+     "obsidian": { title: "ОБСИДИАН!!!", desc: "Получите обсидиан" },
+     "bread": { title: "Еда для крутых", desc: "Съешьте хлеб" },
+     "php": { title: "Так может заболеть печень.", desc: "Съешьте таблетку" },
+     "obsidian_boss": { title: "Конец? Нет.", desc: "Пройдите игру, убья обсидианого босса." },
+     "med": { title: "Вкусно и hpшно", desc: "Выпейте зелье лечения" }, 
+     "copper": { title: "МЕДЬовый месяц", desc: "Создайте медный меч" }, 
+     "dirt": { title: "Земля родная и в 1 килотонне мила", desc: "Создайте лучший меч по урону в игре" }, 
+};
+function openAchievements() {
+    const listDiv = document.getElementById('ach-list');
+    const total = Object.keys(achievementsData).length;
+    const unlockedCount = Object.keys(unlockedAchievements).length;
+
+    let html = `<h3 style="text-align:center; color: white; margin-bottom: 20px;">Открыто: ${unlockedCount} / ${total}</h3>`;
+
+    // Проходимся по всем ачивкам
+    for (const id in achievementsData) {
+        const data = achievementsData[id];
+        const isUnlocked = unlockedAchievements[id];
+
+        if (isUnlocked) {
+            // Если получена — золотая плашка
+            html += `
+            <div style="padding: 10px; margin: 10px 0; border-radius: 5px; border: 2px solid gold; background: rgba(255, 215, 0, 0.2);">
+                <b style="color: gold; font-size: 1.1em;">🏆 ${data.title}</b><br>
+                <span style="font-size: 0.9em; color: #ddd;">${data.desc}</span>
+            </div>`;
+        } else {
+            // Если не получена — серая плашка (но текст виден!)
+            html += `
+            <div style="padding: 10px; margin: 10px 0; border-radius: 5px; border: 2px solid gray; background: rgba(128, 128, 128, 0.2);">
+                <b style="color: #aaa; font-size: 1.1em;">🔒 ${data.title}</b><br>
+                <span style="font-size: 0.9em; color: #888;">${data.desc}</span>
+            </div>`;
+        }
+    }
+
+    listDiv.innerHTML = html;
+    document.getElementById('ach-window').style.display = 'block';
+}
+let unlockedAchievements = {};
+loadAchievements(); 
+function unloadChunk(cx) {
+  const from = cx * CHUNK_W;
+  const to = from + CHUNK_W;
+  for (const key in blocks) {
+    const b = blocks[key];
+    if (b.x >= from && b.x < to) {
+      b.cube.remove();
+      delete blocks[key];
+    }
+  }
+  loadedChunks.delete(cx);
+}
+    var d = "умер от [я не знаю от чего]"
+    init()
+    setSky("#00abff");
+    //full(280,"url('assets/textures/earth.png')",1)
+    function isb() {
+    is_y=y+1
+        if(!display_is(x,is_y) && st) { 
+        return true
+        }
+        return false
+    }
+    function delinv(type,v) {
+        if(invl[type]) {
+            if(invl[type] >= v) {
+                invl[type]-=v
+                return true
+            }
+        }
+        return false
+    } 
+    function breakb(el) {
+        el.remove()
+        ach("break")
+    }
+        function gen_chunk(cx) {
+  if (loadedChunks.has(cx)) return;
+  loadedChunks.add(cx);
+  const startX = cx * CHUNK_W;
+  for (let lx = 0; lx < CHUNK_W; lx++) {
+    const wx = startX + lx;
+    const g = getHeight(wx);
+    for (let ny = 0; ny < CHUNK_H; ny++) {
+    geny=BASE_Y + g + ny 
+    if(ny<5) {
+      addBlock(wx, geny, "url('assets/textures/earth.png')", 1);
+      }
+      else {
+          let rd = Math.floor(rand() * 100);
+          if(rd<25) {
+              addBlock(wx, geny, "url('assets/textures/earth.png')", 1);
+          }
+          else if(rd>24 && rd<75) {
+              addBlock(wx, geny, "url('assets/textures/stone.png')", 8);
+          }
+          else if(rd>74 && rd<99) {
+              addBlock(wx, geny, "url('assets/textures/copper.png')", 10);
+          }
+          else if(rd>98 && rd<100) {
+          let rd3 = Math.floor(rand() * 30);
+          if(rd3==2) {
+              addBlock(wx, geny, "url('assets/textures/obs.png')", 13);
+          }
+          else {
+              addBlock(wx, geny, "url('assets/textures/copper.png')", 10);
+          }
+          } 
+      }
+      let rd = Math.floor(rand() * 16);
+      if(ny==0 && rd==4) {
+          addBlock(wx, BASE_Y + g + ny-1, "url('assets/textures/log.png')", 2);
+          addBlock(wx, BASE_Y + g + ny-2, "url('assets/textures/log.png')", 2);
+          addBlock(wx, BASE_Y + g + ny-3, "url('assets/textures/log.png')", 2);
+          addBlock(wx, BASE_Y + g + ny-4, "url('assets/textures/log.png')", 2);
+          
+          addBlock(wx, BASE_Y + g + ny-5, "url('assets/textures/ls.png')", 3);
+          addBlock(wx-1, BASE_Y + g + ny-5, "url('assets/textures/ls.png')", 3);
+          addBlock(wx+1, BASE_Y + g + ny-5, "url('assets/textures/ls.png')", 3);
+          addBlock(wx, BASE_Y + g + ny-6, "url('assets/textures/ls.png')", 3);
+          addBlock(wx-1, BASE_Y + g + ny-6, "url('assets/textures/ls.png')", 3);
+          addBlock(wx+1, BASE_Y + g + ny-6, "url('assets/textures/ls.png')", 3);
+          addBlock(wx, BASE_Y + g + ny-7, "url('assets/textures/ls.png')", 3);
+          addBlock(wx-1, BASE_Y + g + ny-7, "url('assets/textures/ls.png')", 3);
+          addBlock(wx+1, BASE_Y + g + ny-7, "url('assets/textures/ls.png')", 3);
+      }
+    }
+  }
+}
+let lastChunk = null; // Запоминаем, в каком чанке были в прошлый раз
+
+function updateChunks() {
+  const cx = Math.floor(x / CHUNK_W);
+
+  // Если мы всё еще в том же чанке — ничего не делаем (экономия ресурсов)
+  if (lastChunk === cx) return;
+  lastChunk = cx;
+
+  // 1. Генерируем текущий и соседей
+  for (let i = cx - 6; i <= cx + 6; i++) {
+    gen_chunk(i);
+  }
+
+  // 2. Выгружаем ВСЁ, что далеко (например, дальше 2 чанков от игрока)
+  for (const chunk of loadedChunks) {
+    if (Math.abs(chunk - cx) > 6) {
+      unloadChunk(chunk);
+    }
+  }
+}
+    setInterval(() => {
+        fps.textContent = i;
+        tps.textContent = s;
+        cord.textContent = Math.round(x)+", "+Math.round(y)
+        i=0;
+        s=0;
+    }, 1000);
+    setInterval(() => {
+    if(!psv && st) {
+    hp2=Math.round(hp)
+    s+=1;
+    tp(x,y)
+    if(hp>10) {
+        hp=10
+    }
+    is_y=y+1
+    if(display_is(x,y-0.3)) { 
+    y-=0.1
+    }
+    ht.textContent="❤️".repeat(hp2)+" "+hp2
+    let rd = Math.floor(Math.random() * 4);
+    if(!display_is(x,is_y) && st) {
+    if(rd==1) {
+        y+=0.1;
+        pd+=0.01;
+    }
+    }
+    else {
+    if(pd>1) {
+        dhp(pd)
+        d="умер от падения"
+        pd=0;
+    }
+    }
+    if(y<0) {
+        d="умер от приоретета пустоты над ним"
+        h-=1
+    }
+    }
+    }, 0);
+    function dead(d) {
+        dd.style.display = "block"
+        ddi.textContent = pl_name+" "+d;
+        log(pl_name+" "+d)
+    }
+    function jump() {
+    if(!isb()) {
+        slow_up()
+        ach("jump")
+    }
+    }
+    // управление
+ document.getElementById("left").addEventListener("touchstart", e => { e.preventDefault(); left=1;});
+ document.getElementById("right").addEventListener("touchstart", e => { e.preventDefault(); right=1;});
+  document.getElementById("left").addEventListener("touchend", e => { e.preventDefault(); left=0;});
+ document.getElementById("right").addEventListener("touchend", e => { e.preventDefault(); right=0;});
+ // Управление на ПК (клавиатура)
+document.addEventListener('keydown', (e) => {
+    if (e.key === 'ArrowLeft' || e.key === 'a' || e.key === 'A') left = 1;
+    if (e.key === 'ArrowRight' || e.key === 'd' || e.key === 'D') right = 1;
+    if (e.key === ' ' || e.key === 'ArrowUp' || e.key === 'w' || e.key === 'W') jump(); // Пробел или W — прыжок
+});
+document.addEventListener('keyup', (e) => {
+    if (e.key === 'ArrowLeft' || e.key === 'a' || e.key === 'A') left = 0;
+    if (e.key === 'ArrowRight' || e.key === 'd' || e.key === 'D') right = 0;
+});
+    function invu() {
+        html = `<button onclick="crf.style.display='block'">***</button> `
+        for (const [item, v] of Object.entries(invl)) {
+        if(!v) continue
+            icon=get_mat(item)
+            html+=`<button onclick="gt=${item}">
+                <div style="display:flex;">
+                <div style="background-image:${icon};width:8px;height:8px;" class="bi"></div>
+            <sub>${v}</sub>
+            </div>
+            </button>`
+        } 
+        hot.innerHTML = html
+    }
+    function uw() {
+        slw(wn,deltas)
+    }
+    cdr=0
+    function animate() {
+    updateMag() 
+    let rd = Math.floor(Math.random() * 4000);
+    if(rd==1) {
+    createMag()
+    }
+    if(cdr%120==1) { 
+        uw()
+    }
+    if(!psv && st) { 
+    i+=1;
+    speed=0.3;
+    if(right) {
+    if(!display_is(Math.floor(x+0.6),Math.floor(y)) || !display_is(Math.floor(x+0.6),Math.floor(y)+1)) {
+    x+=speed;
+    } 
+    }
+    if(left){
+    if(!display_is(Math.floor(x-0.6),Math.floor(y)) || !display_is(Math.floor(x-0.6),Math.floor(y)+1)) {
+    x-=speed;
+    }
+    }
+    updateChunks()
+    if(hp<=0) {
+        dead(d)
+        psv=true
+    }
+        requestAnimationFrame(animate);
+        cdr+=1
+    }
+    }
+    function start() {
+    wn=wni.value
+    bnw(glw(wn))
+    gen_chunk()
+    ach("start")
+    log("Добро пожаловать в мир " + wn + "!", sys=1)
+    log("Чтобы играть в мультиплеер, введите в чат /id и отдайте выведенный ID другу.",sys=1)
+    log("Чтобы отправить сообщение, нажмите Enter.",sys=1)
+        animate()
+        st=true
+    }
+    
+    // отправка сообщений 
+    chinp.onkeydown = e => { 
+    vl=chinp.value
+    if (e.key === 'Enter') {
+    if(vl=="/coords") {
+    vl=x+", "+y
+    }
+    if(vl=="/id") {
+    log("Ваш ID: "+myid)
+    }
+    else if(vl=="/clear") {
+    chat.innerHTML="";
+    } 
+    else if(vl=="/spawn") {
+    x=0
+    y=180
+    } 
+    else {
+    if(conn) {
+        conn.send(vl);
+        log('Вы: ' + vl);
+    }
+    else {
+        log('Вы: ' + vl); 
+    }
+    }
+    chinp.value="" 
+    }
+    }
+    chinp2.onkeydown = e => {  
+    if (e.key === 'Enter') {
+    cnn()
+    }
+    }
+  </script>
+</body>
+</html>
